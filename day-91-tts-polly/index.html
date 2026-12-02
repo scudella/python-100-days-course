@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PDF to Speech (AWS Polly)</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 520px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      button {
+        padding: 0.6rem 1rem;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      audio {
+        width: 100%;
+        margin-top: 1rem;
+      }
+      .meta {
+        font-size: 0.9rem;
+        color: #555;
+        margin-top: 0.5rem;
+      }
+      .error {
+        color: #b91c1c;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>PDF to Speech</h2>
+
+    <form id="tts-form">
+      <input type="file" id="pdf-file" accept="application/pdf" required />
+
+      <label>
+        Voice:
+        <select id="voice-id">
+          <option value="Joanna">Joanna (English - US)</option>
+          <option value="Matthew">Matthew (English - US)</option>
+          <option value="Camila">Camila (Português - BR)</option>
+          <option value="Thiago">Thiago (Português - BR)</option>
+        </select>
+      </label>
+
+      <button type="submit" id="submit-btn">Convert to Audio</button>
+    </form>
+
+    <p id="status" class="meta"></p>
+    <audio id="player" controls hidden></audio>
+
+    <script>
+      const form = document.getElementById('tts-form');
+      const statusEl = document.getElementById('status');
+      const player = document.getElementById('player');
+      const submitBtn = document.getElementById('submit-btn');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById('pdf-file');
+        const voiceId = document.getElementById('voice-id').value;
+
+        if (!fileInput.files.length) return;
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        submitBtn.disabled = true;
+        statusEl.className = 'meta';
+        statusEl.textContent = 'Synthesizing audio with Polly...';
+        player.hidden = true;
+
+        try {
+          const url = `/api/pdf-to-speech?voice_id=${encodeURIComponent(voiceId)}`;
+          const res = await fetch(url, {method: 'POST', body: formData});
+          const data = await res.json();
+
+          if (!res.ok) {
+            throw new Error(data.detail || 'Synthesis failed');
+          }
+
+          statusEl.textContent = `Done (${data.characters_billed} chars, ${data.chunks_processed} chunk(s)).`;
+          player.src = data.audio_url;
+          player.hidden = false;
+          player.play();
+        } catch (err) {
+          statusEl.className = 'meta error';
+          statusEl.textContent = err.message;
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
